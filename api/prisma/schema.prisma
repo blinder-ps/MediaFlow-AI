@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  admin
+  editor
+}
+
+enum MediaType {
+  image
+  video
+}
+
+enum MediaStatus {
+  draft
+  pending
+  approved
+  rejected
+}
+
+enum AiJobStatus {
+  queued
+  processing
+  succeeded
+  failed
+}
+
+enum WebhookStatus {
+  pending
+  success
+  failed
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String?
+  role         Role     @default(editor)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  reviewedMedia Media[] @relation("MediaReviewer")
+}
+
+model Model {
+  id               String   @id @default(cuid())
+  name             String   @unique
+  stageName        String   @unique
+  tags             String[] @default([])
+  profileImageUrl  String?
+  profileImagePath String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  media            Media[]
+}
+
+model Tag {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Trigger {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Media {
+  id           String          @id @default(cuid())
+  modelId      String
+  model        Model           @relation(fields: [modelId], references: [id], onDelete: Restrict)
+  fileUrl      String
+  mimeType     String
+  storagePath  String
+  type         MediaType
+  status       MediaStatus     @default(draft)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  metadata     MediaMetadata?
+  aiJobs       AiJob[]
+  reviewedById String?
+  reviewedBy   User?           @relation("MediaReviewer", fields: [reviewedById], references: [id])
+  reviewedAt   DateTime?
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([modelId, type, createdAt(sort: Desc)])
+}
+
+model MediaMetadata {
+  id          String   @id @default(cuid())
+  mediaId     String   @unique
+  media       Media    @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  description String
+  tags        String[] @default([])
+  triggers    String[] @default([])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model AiJob {
+  id          String       @id @default(cuid())
+  mediaId     String
+  media       Media        @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  status      AiJobStatus  @default(queued)
+  attempts    Int          @default(0)
+  lastError   String?
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([status, createdAt(sort: Asc)])
+  @@index([mediaId, status])
+}
+
+model Settings {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model WebhookEvent {
+  id        String        @id @default(cuid())
+  type      String
+  payload   Json
+  status    WebhookStatus?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime?     @updatedAt
+}
